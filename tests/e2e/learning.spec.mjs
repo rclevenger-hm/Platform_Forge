@@ -90,6 +90,35 @@ test("mobile navigation and layout fit a narrow viewport", async ({ page }) => {
     ),
   ).toBeTruthy();
 });
+test("the mobile drawer keeps keyboard focus on visible controls", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("./");
+  const toggle = page.getByRole("button", { name: "Toggle navigation" });
+  const menu = page.getByRole("navigation", { name: "Main navigation" });
+  const campaign = menu.getByRole("button", { name: "Campaign", exact: true });
+
+  await toggle.focus();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeFocused();
+  await expect(menu).toBeHidden();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+  await toggle.focus();
+  await page.keyboard.press("Enter");
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await campaign.focus();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(toggle).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await campaign.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "The Relay campaign" })).toBeVisible();
+  await expect(page.getByRole("main")).toBeFocused();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+});
+
 test("reachable mentor enables contextual hints and an outage leaves authored hints available", async ({
   page,
 }) => {
