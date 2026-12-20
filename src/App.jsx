@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   House,
   UserRound,
@@ -65,6 +65,15 @@ export default function App() {
       runner: false,
       connected: false,
     });
+  const menuButton = useRef(null);
+  const mainContent = useRef(null);
+  const focusAfterNavigation = useRef(false);
+  useLayoutEffect(() => {
+    if (!mobile && focusAfterNavigation.current) {
+      focusAfterNavigation.current = false;
+      mainContent.current?.focus({ preventScroll: true });
+    }
+  }, [mobile]);
   useEffect(() => {
     const onHash = () => { setPage(route()); if (route() === "Practice") setMissionId(routedMission()); };
     addEventListener("hashchange", onHash);
@@ -78,10 +87,17 @@ export default function App() {
     return () => c.abort();
   }, [settings.url]);
   function navigate(name, id = missionId) {
+    if (mobile) focusAfterNavigation.current = true;
     setPage(name);
     location.hash = encodeURIComponent(name === "Practice" ? `Practice/${id}` : name);
     setMobile(false);
     window.scrollTo({ top: 0 });
+  }
+  function dismissMenu(event) {
+    if (!mobile || event.key !== "Escape") return;
+    event.preventDefault();
+    setMobile(false);
+    menuButton.current?.focus();
   }
   function openMission(id) {
     if (!missions.some(m => m.id === id)) return navigate("Campaign");
@@ -115,12 +131,16 @@ export default function App() {
       </a>
       <button
         className="mobile-menu"
+        ref={menuButton}
         onClick={() => setMobile((v) => !v)}
         aria-label="Toggle navigation"
+        aria-expanded={mobile}
+        aria-controls="workspace-sidebar"
+        onKeyDown={dismissMenu}
       >
         {mobile ? <X /> : <Menu />}
       </button>
-      <aside className={`sidebar ${mobile ? "open" : ""}`}>
+      <aside id="workspace-sidebar" className={`sidebar ${mobile ? "open" : ""}`} onKeyDown={dismissMenu}>
         <a className="brand" href="#Home" onClick={() => navigate("Home")}>
           <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" />
           <span>
@@ -183,7 +203,7 @@ export default function App() {
           </button>
           </div>
         </header>
-        <main id="main-content" tabIndex={-1} key={account.session?.user.id || "guest"}>
+        <main id="main-content" ref={mainContent} tabIndex={-1} key={account.session?.user.id || "guest"}>
           {account.session && ["conflict","error"].includes(account.session.status) && <div className="warning" role="alert">Account sync needs attention. Your device copy is preserved. <button onClick={()=>navigate("Account")}>Review account sync</button></div>}
           {storageError && (
             <div className="warning" role="alert">
